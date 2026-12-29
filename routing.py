@@ -4,10 +4,10 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
-from urllib.request import urlopen
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
-ROUTE_TYPES = {"fastest": "fastest", "shortest": "shortest", "eco-friendly": "eco"}
+ROUTE_TYPES = {"fastest": "fast", "shortest": "short", "eco-friendly": "efficient"}
 
 
 class RoutingError(Exception):
@@ -42,16 +42,24 @@ def load_api_key():
     return os.getenv("TOMTOM_API_KEY", "").strip()
 
 
-def _request(path, params, key):
+def _request(path, params, key, *, attributes=None):
     if not key:
         raise RoutingError("Set TOMTOM_API_KEY before requesting traffic data.")
-    url = "https://api.tomtom.com" + path + "?" + urlencode({**params, "key": key})
+    headers = {"TomTom-Api-Version": "2", "Accept": "application/json"}
+    if attributes:
+        headers.update({"TomTom-Api-Key": key, "Attributes": attributes})
+    else:
+        # Orbis Routing v2 requires the key as a query parameter.
+        params = {**params, "key": key}
+    url = "https://api.tomtom.com" + path + "?" + urlencode(params)
+    request = Request(url, headers=headers)
     try:
-        with urlopen(url, timeout=15) as response:
+        with urlopen(request, timeout=15) as response:
             data = json.load(response)
     except HTTPError as exc:
         if exc.code in (401, 403):
-            message = "TomTom rejected the API credentials. Check your key and permissions."
+            service = "Geocoding" if attributes else "Routing"
+            message = f"TomTom {service} rejected the API credentials (HTTP {exc.code}). Check your key and permissions."
         elif exc.code == 429:
             message = "TomTom request limit reached. Try again later."
         else:
@@ -75,13 +83,17 @@ def geocode(location, key):
     location = location.strip()
     if not location:
         raise RoutingError("Enter a location.")
-    data = _request("/search/2/geocode/" + quote(location, safe="") + ".json", {}, key)
+    data = _request("/maps/orbis/places/geocode", {"query": location}, key,
+                    attributes="results.position")
     try:
         results = data["results"]
         if not results:
             return None
         pos = results[0]["position"]
-        return _point(pos["lat"], pos["lon"])
+        if pos["type"] != "Point":
+            raise ValueError("Unexpected geocoding geometry")
+        lon, lat = pos["coordinates"][:2]
+        return _point(lat, lon)
     except (KeyError, TypeError, ValueError, IndexError):
         raise RoutingError("TomTom returned invalid geocoding data.") from None
 
@@ -91,8 +103,8 @@ def get_routes(start, end, key, departure=None, priority="fastest"):
         raise RoutingError("Choose a supported route priority.")
     if departure is not None and departure.tzinfo is None:
         raise RoutingError("Departure time must include a time zone.")
-    path = f"/routing/1/calculateRoute/{start[0]},{start[1]}:{end[0]},{end[1]}/json"
-    params = {"traffic": "true", "routeType": ROUTE_TYPES[priority],
+    path = f"/maps/orbis/routing/calculateRoute/{start[0]},{start[1]}:{end[0]},{end[1]}/json"
+    params = {"traffic": "live", "routeType": ROUTE_TYPES[priority],
               "travelMode": "car", "maxAlternatives": 3}
     if departure is not None:
         params["departAt"] = departure.astimezone(timezone.utc).isoformat(timespec="seconds")
