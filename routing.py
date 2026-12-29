@@ -138,3 +138,16 @@ def recommend(options, objective="duration"):
     if objective == "arrival":
         return min(options, key=lambda x: (x.arrival, x.time), default=None)
     raise ValueError("Unknown objective")
+
+def demo_departures():
+    """Fixed synthetic timings; no geographic route, API requests or current traffic."""
+    start = datetime(2026, 1, 1, 3, 30, tzinfo=timezone.utc)
+    # Deliberately different optimal driving duration and arrival time.
+    values = [(0, 35, 12), (10, 29, 6), (20, 24, 2), (30, 22, 0)]
+    return [
+        Departure(start + timedelta(minutes=minute), (
+            Route(duration * 60, delay * 60, 12000, ()),
+            Route((duration + 4) * 60, max(0, delay - 2) * 60, 15000, ()),
+        ))
+        for minute, duration, delay in values
+    ]

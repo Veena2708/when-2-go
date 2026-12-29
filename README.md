@@ -4,6 +4,8 @@ A traffic-aware driving planner that compares estimated travel times for multipl
 
 ## Features
 
+- Interactive synthetic sample mode with no TomTom key or API requests; clearly labeled and not for navigation.
+
 - Geocode a starting location and destination.
 - Compare current and near-future driving departures in configurable intervals.
 - Recommend the shortest **driving duration** or the **earliest estimated arrival**, including waiting time.
@@ -26,7 +28,7 @@ The comparison uses the fastest returned alternative per sampled departure and r
 
 ## Quick start
 
-Python 3.10+ and a TomTom API key are required.
+Python 3.10+ is required. The sample mode runs without a TomTom key. For live routing, use a valid key on a free plan with no paid overages enabled.
 
 ```bash
 git clone https://github.com/Veena2708/when-2-go.git
@@ -37,11 +39,15 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and enter your own TomTom API key as `TOMTOM_API_KEY`. Never commit the populated file. In hosted environments, configure the environment variable securely.
+For optional live routing, copy `.env.example` to `.env` and enter your own TomTom API key as `TOMTOM_API_KEY`. Never commit the populated file. Without a key, the app starts in synthetic sample mode.
 
 ```bash
 python -m streamlit run when2go_streamlit.py
 ```
+
+### Streamlit Community Cloud (free)
+
+Use this repository, the approved branch, `when2go_streamlit.py` as the main file, and Python 3.12. `requirements.txt` is in the root. The sample mode needs no secret. For optional live routing, set the root-level `TOMTOM_API_KEY` in the app's Secrets settings (not Git). Rotate the old exposed key first and keep the provider account on the free plan; do not enable paid usage. The web UI limits each live submission to two geocodes and up to seven routing requests. Sample mode does not fetch routes, geocodes, or map tiles.
 
 ### Command-line interface
 
@@ -68,7 +74,7 @@ Use `--window 0` for a current-departure estimate. The HTML map is optional and 
 python -m unittest discover -s tests -v
 ```
 
-Tests cover route ranking, timezone-aware departure slots, validation, geocoding URL encoding, parsing and sanitized API errors. No real API key or network requests are required for these tests.
+Tests cover the API-free synthetic sample, route ranking, timezone-aware departure slots, validation, geocoding URL encoding, parsing and sanitized API errors. No real API key or network requests are required for these tests.
 
 ## Limitations and security
 
@@ -82,4 +88,5 @@ Tests cover route ranking, timezone-aware departure slots, validation, geocoding
 ## Author
 
 G Veena Sahithi · [GitHub](https://github.com/Veena2708)
+
 

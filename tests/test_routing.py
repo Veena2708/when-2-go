@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from routing import Departure, Route, RoutingError, departure_options, geocode, get_routes, recommend
+from routing import Departure, Route, RoutingError, demo_departures, departure_options, geocode, get_routes, recommend
 
 NOW = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 START, END = (17.4, 78.4), (17.5, 78.5)
@@ -70,6 +70,15 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(RoutingError) as error:
             geocode("Example", "FAKE_SECRET")
         self.assertNotIn("FAKE_SECRET", str(error.exception))
+
+    @patch("routing._request", side_effect=AssertionError("no API calls in sample mode"))
+    def test_sample_demo_without_api(self, mock):
+        options = demo_departures()
+        self.assertEqual(len(options), 4)
+        self.assertEqual(recommend(options, "arrival").time, options[0].time)
+        self.assertEqual(recommend(options, "duration").time, options[-1].time)
+        self.assertTrue(all(not route.points for option in options for route in option.routes))
+        mock.assert_not_called()
 
     def test_empty_recommendation(self):
         self.assertIsNone(recommend([]))

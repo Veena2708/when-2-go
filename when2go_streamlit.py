@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
-from routing import RoutingError, departure_options, geocode, load_api_key, recommend
+from routing import RoutingError, demo_departures, departure_options, geocode, load_api_key, recommend
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -34,24 +34,41 @@ st.set_page_config(page_title="When2Go | Smart departure planner", page_icon="�
 st.title("When2Go")
 st.caption("Compare traffic-aware driving routes and departure times · India Standard Time (IST)")
 key = load_api_key()
-if not key:
-    st.info("Configure TOMTOM_API_KEY in your environment or .env file to start planning.")
-    st.stop()
-
 with st.sidebar:
     st.header("Plan a journey")
-    with st.form("journey"):
-        origin = st.text_input("Starting location", placeholder="e.g. Hitech City, Hyderabad")
-        destination = st.text_input("Destination", placeholder="e.g. Secunderabad")
-        priority = st.selectbox("Route priority", ["fastest", "shortest", "eco-friendly"],
-                                format_func=lambda x: x.title())
-        compare_future = st.checkbox("Compare future departures", value=True)
-        window = st.slider("Search window (minutes)", 10, 120, 60, step=10)
-        interval = st.slider("Interval (minutes)", 5, 30, 10, step=5)
+    modes = ["Sample demo"] + (["Live traffic"] if key else [])
+    mode = st.radio("Mode", modes)
+    if not key:
+        st.caption("Live traffic is unavailable until the host configures a TomTom key. Explore the sample without API requests.")
+    if st.session_state.get("active_mode") != mode:
+        for field in ("journey_result", "departure_idx", "route_idx", "saved_estimates"):
+            st.session_state.pop(field, None)
+        st.session_state.active_mode = mode
+    submitted = False
+    if mode == "Sample demo":
         objective = st.radio("Recommend by", ["duration", "arrival"],
-                             format_func=lambda x: "Shortest drive time" if x == "duration" else "Earliest arrival")
-        submitted = st.form_submit_button("Compare routes", type="primary")
-    st.caption("Driving only. Traffic estimates can change; verify before travelling.")
+                             format_func=lambda x: "Shortest drive time" if x == "duration" else "Earliest arrival",
+                             key="sample_objective")
+    else:
+        with st.form("journey"):
+            origin = st.text_input("Starting location", placeholder="e.g. Hitech City, Hyderabad")
+            destination = st.text_input("Destination", placeholder="e.g. Secunderabad")
+            priority = st.selectbox("Route priority", ["fastest", "shortest", "eco-friendly"],
+                                    format_func=lambda x: x.title())
+            compare_future = st.checkbox("Compare future departures", value=False)
+            window = st.slider("Search window (minutes)", 10, 60, 30, step=10)
+            interval = st.slider("Interval (minutes)", 10, 30, 10, step=5)
+            objective = st.radio("Recommend by", ["duration", "arrival"],
+                                 format_func=lambda x: "Shortest drive time" if x == "duration" else "Earliest arrival")
+            submitted = st.form_submit_button("Compare routes", type="primary")
+        st.caption("Each submission uses two geocoding requests and up to seven routing requests. Driving estimates can change.")
+
+if mode == "Sample demo":
+    st.info("Sample demo: all timings and distances are synthetic. No traffic, geocoding or map requests are made. Not for journey planning.")
+    options = demo_departures()
+    if "journey_result" not in st.session_state:
+        st.session_state.departure_idx = options.index(recommend(options, objective))
+    st.session_state.journey_result = ("Sample origin", "Sample destination", None, None, options, objective)
 
 if submitted:
     for field in ("journey_result", "departure_idx", "route_idx"):
@@ -82,8 +99,9 @@ if "journey_result" not in st.session_state:
 origin, destination, start, end, options, objective = st.session_state.journey_result
 best = recommend(options, objective)
 st.subheader(f"{origin} → {destination}")
-st.caption("The recommendation compares the fastest returned alternative for each sampled departure. "
-           "Route priority changes the alternatives requested from TomTom.")
+st.caption("The recommendation compares the fastest alternative for each sampled departure."
+           if mode == "Sample demo" else
+           "The recommendation compares the fastest returned alternative for each sampled departure. Route priority changes the alternatives requested from TomTom.")
 cols = st.columns(3)
 cols[0].metric("Recommended departure", display_time(best.time))
 cols[1].metric("Estimated driving time", f"{best.fastest.duration_seconds / 60:.1f} min")
@@ -106,8 +124,11 @@ cols = st.columns(3)
 cols[0].metric("Distance", f"{route.distance_meters / 1000:.1f} km")
 cols[1].metric("Traffic delay", f"{route.delay_seconds / 60:.1f} min")
 cols[2].metric("Selected arrival", display_time(option.time + timedelta(seconds=route.duration_seconds)))
-st_folium(route_map(start, end, option.routes, route_idx), use_container_width=True, height=420,
-          returned_objects=[])
+if mode == "Live traffic":
+    st_folium(route_map(start, end, option.routes, route_idx), use_container_width=True, height=420,
+              returned_objects=[])
+else:
+    st.caption("No map is shown for synthetic routes.")
 
 if len(options) > 1:
     st.subheader("Departure comparison")
@@ -119,7 +140,8 @@ if len(options) > 1:
     st.line_chart(df.set_index("Departure")[["Drive time (min)", "Traffic delay (min)"]])
 
 st.subheader("Session history")
-st.caption("Saved estimates stay in this browser session; they are not measured journey times.")
+st.caption("Saved sample values are synthetic." if mode == "Sample demo" else
+           "Saved estimates stay in this browser session; they are not measured journey times.")
 if "saved_estimates" not in st.session_state:
     st.session_state.saved_estimates = []
 if st.button("Save selected estimate"):
