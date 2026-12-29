@@ -1,8 +1,8 @@
 # When2Go — Smart Departure Planner
 
-A traffic-aware driving planner that compares estimated travel times for multiple departure slots using the TomTom Routing and Search APIs. Built with Python, Streamlit, pandas and Folium.
+A traffic-aware driving planner that compares estimated travel times for multiple departure slots using the TomTom Orbis Geocoding and Routing APIs (v2). Built with Python, Streamlit, pandas and Folium.
 
-**Live demo:** [When2Go on Streamlit Community Cloud](https://when2go-veena.streamlit.app/) — interactive synthetic sample mode; no API key or paid requests required.
+**Live demo:** [When2Go on Streamlit Community Cloud](https://when2go-veena.streamlit.app/) — live traffic-aware route planning and an API-free synthetic sample mode; hosted on free tiers. Live mode is subject to TomTom's free monthly quota.
 
 ## Features
 
@@ -19,8 +19,8 @@ A traffic-aware driving planner that compares estimated travel times for multipl
 
 ```mermaid
 flowchart LR
-    A[Journey inputs] --> B[TomTom Search]
-    B --> C[TomTom Routing]
+    A[Journey inputs] --> B[TomTom Geocoding]
+    B --> C[TomTom Orbis Routing]
     C --> D[Compare departure slots]
     D --> E[Recommendation and alternatives]
     E --> F[Map and comparison chart]
@@ -41,7 +41,7 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-For optional live routing, copy `.env.example` to `.env` and enter your own TomTom API key as `TOMTOM_API_KEY`. Never commit the populated file. Without a key, the app starts in synthetic sample mode.
+For optional live routing, copy `.env.example` to `.env` and enter your own TomTom API key with Geocoding and Routing access as `TOMTOM_API_KEY`. Never commit the populated file. Without a key, the app starts in synthetic sample mode.
 
 ```bash
 python -m streamlit run when2go_streamlit.py
@@ -49,7 +49,7 @@ python -m streamlit run when2go_streamlit.py
 
 ### Streamlit Community Cloud (free)
 
-Use this repository, the approved branch, `when2go_streamlit.py` as the main file, and Python 3.12. `requirements.txt` is in the root. The sample mode needs no secret. For optional live routing, set the root-level `TOMTOM_API_KEY` in the app's Secrets settings (not Git). Rotate the old exposed key first and keep the provider account on the free plan; do not enable paid usage. The web UI limits each live submission to two geocodes and up to seven routing requests. Sample mode does not fetch routes, geocodes, or map tiles.
+Use this repository, the approved branch, `when2go_streamlit.py` as the main file, and Python 3.12. `requirements.txt` is in the root. The sample mode needs no secret. For optional live routing, set the root-level `TOMTOM_API_KEY` in the app's Secrets settings (not Git). Use a newly created, restricted key (Geocoding and Routing); keep the provider account on Freemium and do not enable paid usage. Revoke the previously exposed credential separately. The web UI limits each live submission to two geocodes and up to seven routing requests. Sample mode does not fetch routes, geocodes, or map tiles.
 
 ### Command-line interface
 
@@ -76,7 +76,7 @@ Use `--window 0` for a current-departure estimate. The HTML map is optional and 
 python -m unittest discover -s tests -v
 ```
 
-Tests cover the API-free synthetic sample, route ranking, timezone-aware departure slots, validation, geocoding URL encoding, parsing and sanitized API errors. No real API key or network requests are required for these tests.
+Tests cover the API-free synthetic sample, route ranking, timezone-aware departure slots, validation, Orbis v2 authentication and geocoding query encoding, parsing and sanitized API errors. No real API key or network requests are required for these tests.
 
 ## Limitations and security
 
@@ -84,8 +84,12 @@ Tests cover the API-free synthetic sample, route ranking, timezone-aware departu
 - Only car routing is supported; the CLI no longer silently substitutes driving directions for bicycle routes.
 - Session history stores selected **estimates** in Streamlit session state, not actual measured journey history. It is not written to a shared CSV.
 - Location queries and coordinates are sent to TomTom. Maps use OpenStreetMap tiles. Generated HTML maps can contain location data; do not publish them unintentionally.
-- A credential was previously committed. Revoke or rotate it through TomTom before using this repository. Removing it from current files does not remove older Git history.
-- The hosted demo runs in synthetic sample mode. Live traffic, real geocoding, and route maps are disabled until the host privately configures a newly rotated TomTom key. The sample is not intended for navigation.
+- A credential was previously committed. Revoke or rotate that old credential through TomTom. The current hosted app uses a separate fresh key stored only in Streamlit Secrets. Removing it from current files does not remove older Git history.
+- The hosted demo defaults to synthetic sample mode. Select **Live traffic** to compare real TomTom driving estimates. The sample remains available if the free quota is exhausted. Neither mode guarantees arrival times.
+
+## Hosted verification
+
+On 29 December 2026, verified current-trip estimates, traffic delay, route map, and a 30-minute future departure comparison using the free TomTom integration on Streamlit Community Cloud. The displayed times are estimates that vary with traffic. The dashboard's free allowances are 20,000 monthly requests each for Geocoding and Routing; calls are blocked at the cap on Freemium.
 
 ## Author
 
