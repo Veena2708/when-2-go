@@ -77,7 +77,7 @@ Tests cover route ranking, timezone-aware departure slots, validation, geocoding
 - Session history stores selected **estimates** in Streamlit session state, not actual measured journey history. It is not written to a shared CSV.
 - Location queries and coordinates are sent to TomTom. Maps use OpenStreetMap tiles. Generated HTML maps can contain location data; do not publish them unintentionally.
 - A credential was previously committed. Revoke or rotate it through TomTom before using this repository. Removing it from current files does not remove older Git history.
-- The existing deployment link in `index.html` has not been verified against this revision.
+- Hosted demo is currently unavailable or unverified; use the local Streamlit instructions above. Redeploy only after rotating the previously committed TomTom key and configuring the new secret privately.
 
 ## Author
 
