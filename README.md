@@ -2,6 +2,8 @@
 
 A traffic-aware driving planner that compares estimated travel times for multiple departure slots using the TomTom Routing and Search APIs. Built with Python, Streamlit, pandas and Folium.
 
+**Live demo:** [When2Go on Streamlit Community Cloud](https://when2go-veena.streamlit.app/) — interactive synthetic sample mode; no API key or paid requests required.
+
 ## Features
 
 - Interactive synthetic sample mode with no TomTom key or API requests; clearly labeled and not for navigation.
@@ -83,7 +85,7 @@ Tests cover the API-free synthetic sample, route ranking, timezone-aware departu
 - Session history stores selected **estimates** in Streamlit session state, not actual measured journey history. It is not written to a shared CSV.
 - Location queries and coordinates are sent to TomTom. Maps use OpenStreetMap tiles. Generated HTML maps can contain location data; do not publish them unintentionally.
 - A credential was previously committed. Revoke or rotate it through TomTom before using this repository. Removing it from current files does not remove older Git history.
-- Hosted demo is currently unavailable or unverified; use the local Streamlit instructions above. Redeploy only after rotating the previously committed TomTom key and configuring the new secret privately.
+- The hosted demo runs in synthetic sample mode. Live traffic, real geocoding, and route maps are disabled until the host privately configures a newly rotated TomTom key. The sample is not intended for navigation.
 
 ## Author
 
