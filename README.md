@@ -1,56 +1,85 @@
-# 🚗 When2Go – Smart Departure Time Finder
+# When2Go — Smart Departure Planner
 
-## 📌 Overview
-When2Go is a traffic-aware web application that helps users determine the best time to leave for their destination by analyzing real-time and near-future traffic conditions.
+A traffic-aware driving planner that compares estimated travel times for multiple departure slots using the TomTom Routing and Search APIs. Built with Python, Streamlit, pandas and Folium.
 
----
+## Features
 
-## 🚀 Features
+- Geocode a starting location and destination.
+- Compare current and near-future driving departures in configurable intervals.
+- Recommend the shortest **driving duration** or the **earliest estimated arrival**, including waiting time.
+- Request fastest, shortest or eco-friendly routing alternatives; inspect distances, traffic delays and estimated arrival times.
+- Explore alternative routes on an interactive map and compare departure estimates in a chart.
+- Save selected estimates to a private-to-session history; clear it whenever needed.
 
-### 1. Traffic-Based Departure Time Prediction
-- Accepts source and destination inputs
-- Fetches traffic data using routing APIs
-- Evaluates multiple departure time slots
-- Recommends the optimal time with minimal congestion
+## How it works
 
-### 2. Interactive Route Visualization
-- Displays route using map interface (Folium)
-- Highlights traffic conditions visually
-- Helps users compare routes and travel efficiency
+```mermaid
+flowchart LR
+    A[Journey inputs] --> B[TomTom Search]
+    B --> C[TomTom Routing]
+    C --> D[Compare departure slots]
+    D --> E[Recommendation and alternatives]
+    E --> F[Map and comparison chart]
+```
 
----
+The comparison uses the fastest returned alternative per sampled departure and ranks options with unrounded seconds. Route priority changes the alternatives requested from TomTom; the app does not independently estimate environmental impact.
 
-## ⚙️ Tech Stack
-- Python
-- TomTom Routing API
-- Folium (for map visualization)
-- Plotly (optional visualization)
+## Quick start
 
----
+Python 3.10+ and a TomTom API key are required.
 
-## 🔄 Application Workflow
-1. User enters source and destination  
-2. API fetches traffic and routing data  
-3. System analyzes multiple time slots  
-4. Optimal departure time is calculated  
-5. Results are displayed with route visualization  
+```bash
+git clone https://github.com/Veena2708/when-2-go.git
+cd when-2-go
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
----
+Copy `.env.example` to `.env` and enter your own TomTom API key as `TOMTOM_API_KEY`. Never commit the populated file. In hosted environments, configure the environment variable securely.
 
-## ▶️ How to Run
-1. Clone the repository  
-2. Install required libraries  
-3. Add your API key  
-4. Run the application  
+```bash
+python -m streamlit run when2go_streamlit.py
+```
 
----
+### Command-line interface
 
-## 🎯 Use Case
-- Daily commuters  
-- Travel planning  
-- Logistics optimization  
+```bash
+python tomtom_optimizer.py "Hitech City, Hyderabad" "Secunderabad" --window 60 --interval 10 --objective arrival --map routes_map.html
+```
 
----
+Use `--window 0` for a current-departure estimate. The HTML map is optional and generated locally.
 
-## 📎 Project Link
-https://github.com/Veena2708/when-2-go
+## Project structure
+
+| File | Purpose |
+|---|---|
+| `when2go_streamlit.py` | Streamlit interface, comparison chart and map |
+| `routing.py` | Shared API client and departure ranking |
+| `tomtom_optimizer.py` | Command-line planner and optional map export |
+| `tests/test_routing.py` | Offline unit tests using mocked responses |
+| `requirements.txt` | Python dependencies |
+| `.env.example` | Empty configuration template |
+
+## Testing
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Tests cover route ranking, timezone-aware departure slots, validation, geocoding URL encoding, parsing and sanitized API errors. No real API key or network requests are required for these tests.
+
+## Limitations and security
+
+- Driving estimates depend on TomTom's coverage, traffic data, API quota and the sampled departure window. They are not guaranteed arrival times or a trained ML forecasting model.
+- Only car routing is supported; the CLI no longer silently substitutes driving directions for bicycle routes.
+- Session history stores selected **estimates** in Streamlit session state, not actual measured journey history. It is not written to a shared CSV.
+- Location queries and coordinates are sent to TomTom. Maps use OpenStreetMap tiles. Generated HTML maps can contain location data; do not publish them unintentionally.
+- A credential was previously committed. Revoke or rotate it through TomTom before using this repository. Removing it from current files does not remove older Git history.
+- The existing deployment link in `index.html` has not been verified against this revision.
+
+## Author
+
+G Veena Sahithi · [GitHub](https://github.com/Veena2708)
+
