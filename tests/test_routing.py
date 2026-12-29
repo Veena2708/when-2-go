@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlparse
 
 from routing import Departure, Route, RoutingError, demo_departures, departure_options, geocode, get_routes, recommend
 
@@ -47,17 +48,41 @@ class RoutingTests(unittest.TestCase):
 
     @patch("routing.urlopen")
     def test_geocode_encodes_location_and_sets_timeout(self, mock):
-        mock.return_value = io.BytesIO(json.dumps({"results":[{"position":{"lat":17.4,"lon":78.4}}]}).encode())
+        mock.return_value = io.BytesIO(json.dumps({"results":[{"position":{"type":"Point","coordinates":[78.4,17.4]}}]}).encode())
         self.assertEqual(geocode("A/B #1", "fake"), START)
-        self.assertIn("A%2FB%20%231.json", mock.call_args.args[0])
+        request = mock.call_args.args[0]
+        self.assertEqual(urlparse(request.full_url).path, "/maps/orbis/places/geocode")
+        self.assertEqual(parse_qs(urlparse(request.full_url).query), {"query": ["A/B #1"]})
+        self.assertEqual(request.get_header("Tomtom-api-key"), "fake")
+        self.assertEqual(request.get_header("Tomtom-api-version"), "2")
+        self.assertEqual(request.get_header("Attributes"), "results.position")
+        self.assertNotIn("fake", request.full_url)
         self.assertEqual(mock.call_args.kwargs["timeout"], 15)
+
+    @patch("routing.urlopen")
+    def test_routing_auth_and_response(self, mock):
+        mock.return_value = io.BytesIO(json.dumps(payload()).encode())
+        self.assertEqual(get_routes(START, END, "fake")[0].duration_seconds, 97)
+        request = mock.call_args.args[0]
+        query = parse_qs(urlparse(request.full_url).query)
+        self.assertEqual(query["key"], ["fake"])
+        self.assertEqual(query["traffic"], ["live"])
+        self.assertEqual(request.get_header("Tomtom-api-version"), "2")
 
     @patch("routing._request", return_value=payload())
     def test_parses_exact_duration(self, mock):
         item = get_routes(START, END, "fake", NOW, "eco-friendly")[0]
         self.assertEqual(item.duration_seconds, 97)
-        self.assertEqual(mock.call_args.args[1]["routeType"], "eco")
+        self.assertTrue(mock.call_args.args[0].startswith("/maps/orbis/routing/calculateRoute/"))
+        self.assertEqual(mock.call_args.args[1]["routeType"], "efficient")
+        self.assertEqual(mock.call_args.args[1]["traffic"], "live")
         self.assertIn("+00:00", mock.call_args.args[1]["departAt"])
+
+    @patch("routing.urlopen", side_effect=HTTPError("https://example.invalid/", 403, "denied", {}, None))
+    def test_credential_error_identifies_geocoding(self, mock):
+        with self.assertRaisesRegex(RoutingError, "Geocoding.*HTTP 403") as error:
+            geocode("Example", "FAKE_SECRET")
+        self.assertNotIn("FAKE_SECRET", str(error.exception))
 
     @patch("routing.urlopen", side_effect=HTTPError("https://example.invalid/?key=FAKE_SECRET", 429, "quota", {}, None))
     def test_error_does_not_expose_key(self, mock):
